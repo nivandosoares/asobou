@@ -419,11 +419,8 @@ fn state_list_shortens_home_paths_with_tilde() {
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
 
     assert_eq!(output.status.code(), Some(0));
-    assert!(
-        stdout.contains(
-            "~/data/asobou/states/fceumm/game.nes/game.nes.20260802T151205.903+0800.state"
-        )
-    );
+    assert!(stdout
+        .contains("~/data/asobou/states/fceumm/game.nes/game.nes.20260802T151205.903+0800.state"));
     assert!(!stdout.contains(home.path().to_str().unwrap()));
 }
 
@@ -573,21 +570,17 @@ fn config_set_creates_minimal_typed_overrides() {
         run_with_config(&config, &["config", "set", "state.resume", "true"]);
     assert_eq!(code, 0, "{stderr}");
     assert_eq!(stdout, "state.resume = true\n");
-    assert!(
-        std::fs::read_to_string(&config)
-            .unwrap()
-            .contains("resume = true")
-    );
+    assert!(std::fs::read_to_string(&config)
+        .unwrap()
+        .contains("resume = true"));
 
     let (stdout, stderr, code) =
         run_with_config(&config, &["config", "set", "status.gamepad", "false"]);
     assert_eq!(code, 0, "{stderr}");
     assert_eq!(stdout, "status.gamepad = false\n");
-    assert!(
-        std::fs::read_to_string(&config)
-            .unwrap()
-            .contains("gamepad = false")
-    );
+    assert!(std::fs::read_to_string(&config)
+        .unwrap()
+        .contains("gamepad = false"));
 }
 
 #[test]
@@ -643,6 +636,22 @@ fn config_set_supports_display_and_audio_settings() {
     assert_eq!(
         std::fs::read_to_string(&config).unwrap(),
         "[display]\nrenderer = \"ascii\"\nfps = 30\nprimary_screen = true\n\n[audio]\nmuted = true\n"
+    );
+}
+
+#[test]
+fn config_set_passes_hyphen_prefixed_values_to_validation() {
+    let directory = tempfile::tempdir().unwrap();
+    let config = directory.path().join("config.toml");
+
+    let (_stdout, stderr, _code) =
+        run_with_config(&config, &["config", "set", "audio.muted", "--foo"]);
+
+    assert!(
+        stderr.contains(
+            "invalid value \"--foo\" for config key \"audio.muted\": expected true or false"
+        ),
+        "{stderr}"
     );
 }
 

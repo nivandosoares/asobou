@@ -5,7 +5,7 @@ pub mod graphic;
 use serde::{Deserialize, Serialize};
 use std::io;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize, clap::ValueEnum)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize, usage::ValueEnum)]
 #[serde(rename_all = "lowercase")]
 pub enum RendererMode {
     Auto,

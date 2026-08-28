@@ -9,18 +9,20 @@ mod paths;
 mod renderer;
 mod terminal;
 
-use clap::{Args as ClapArgs, FromArgMatches, Parser, Subcommand};
 use commands::run::RunConfig;
 use renderer::RendererMode;
 use std::path::PathBuf;
+use usage::Cli;
 
-#[derive(Parser)]
-#[command(
-    name = "asobou",
+#[derive(Cli)]
+#[usage(
+    bin = "asobou",
     about = "Play retro games directly in your terminal",
     version,
     disable_version_flag = true,
     disable_help_subcommand = true,
+    unknown_flags = "error",
+    args_override_self = false,
     after_help = "Examples:
   asobou 'Super Mario Bros.nes'                       Start a game
   asobou 'Streets of Rage 2.md' --renderer=ascii      Start a game and render as ASCII characters
@@ -33,27 +35,27 @@ use std::path::PathBuf;
   asobou brew flappybird.nes                          Download and play a homebrew game from https://retrobrews.github.io/"
 )]
 struct Args {
-    #[command(subcommand)]
+    #[usage(subcommand)]
     command: Option<Command>,
 
-    #[command(flatten)]
+    #[usage(flatten)]
     launch: LaunchArgs,
 
-    #[arg(
+    #[usage(
         short = 'v',
         long = "version",
-        action = clap::ArgAction::Version,
+        action = usage::ArgAction::Version,
         help = "Print version"
     )]
-    version: (),
+    version: bool,
 
-    #[arg(help = "Path to a ROM file; the system is detected automatically")]
+    #[usage(help = "Path to a ROM file; the system is detected automatically")]
     rom: Option<PathBuf>,
 }
 
-#[derive(ClapArgs)]
+#[derive(usage::Args)]
 struct LaunchArgs {
-    #[arg(
+    #[usage(
         short = 'r',
         long = "renderer",
         value_enum,
@@ -61,48 +63,43 @@ struct LaunchArgs {
     )]
     renderer: Option<RendererMode>,
 
-    #[arg(
+    #[usage(
         short = 'c',
         long = "core",
         help = "Core name (auto-downloaded if not installed) or path to a libretro core (.dylib/.so/.dll)"
     )]
     core: Option<String>,
 
-    #[arg(
+    #[usage(
         short = 'f',
         long = "fps",
-        value_parser = clap::value_parser!(u32).range(1..=240),
+        validate = "int(value) >= 1 && int(value) <= 240",
+        validate_error = "must be between 1 and 240",
         help = "Cap terminal redraws per second; does not change emulation speed"
     )]
     fps: Option<u32>,
 
-    #[arg(
+    #[usage(
         short = 'p',
         long = "primary-screen",
-        action = clap::ArgAction::Set,
-        num_args = 0..=1,
-        default_missing_value = "true",
+        default_missing = "true",
         require_equals = true,
-        value_parser = clap::value_parser!(bool),
         value_name = "BOOL",
         help = "Render in the main terminal buffer instead of the alternate screen, so the final frame stays visible after exit"
     )]
     primary_screen: Option<bool>,
 
-    #[arg(
+    #[usage(
         short = 'm',
         long = "muted",
-        action = clap::ArgAction::Set,
-        num_args = 0..=1,
-        default_missing_value = "true",
+        default_missing = "true",
         require_equals = true,
-        value_parser = clap::value_parser!(bool),
         value_name = "BOOL",
         help = "Disable game audio"
     )]
     muted: Option<bool>,
 
-    #[arg(
+    #[usage(
         short = 's',
         long = "state",
         value_name = "PATH",
@@ -110,27 +107,23 @@ struct LaunchArgs {
     )]
     state: Option<PathBuf>,
 
-    #[arg(
+    #[usage(
         short = 'R',
         long,
-        action = clap::ArgAction::Set,
-        num_args = 0..=1,
-        default_missing_value = "true",
+        default_missing = "true",
         require_equals = true,
-        value_parser = clap::value_parser!(bool),
         value_name = "BOOL",
-        conflicts_with = "state",
+        conflicts = "--state",
         help = "Load the latest managed save state when the game starts"
     )]
     resume: Option<bool>,
 }
 
-#[derive(Subcommand)]
+#[derive(usage::Subcommands)]
 enum Command {
-    #[command(
-        about = "Manage configuration",
-        visible_alias = "cfg",
-        disable_help_subcommand = true,
+    #[usage(
+        help = "Manage configuration",
+        alias = "cfg",
         after_help = "Examples:
   asobou config list                         List supported keys and effective values
   asobou config edit                         Open the config in $VISUAL or $EDITOR
@@ -141,13 +134,12 @@ enum Command {
   asobou config unset rewind.buffer_size_mb  Restore the default rewind buffer size"
     )]
     Config {
-        #[command(subcommand)]
+        #[usage(subcommand)]
         action: ConfigAction,
     },
-    #[command(
-        about = "Manage libretro cores",
-        visible_alias = "c",
-        disable_help_subcommand = true,
+    #[usage(
+        help = "Manage libretro cores",
+        alias = "c",
         after_help = "Examples:
   asobou core list                List installed cores
   asobou core install mgba        Install the mGBA core
@@ -155,27 +147,29 @@ enum Command {
   asobou core remove mgba         Remove the mGBA core"
     )]
     Core {
-        #[command(subcommand)]
+        #[usage(subcommand)]
         action: CoreAction,
     },
-    #[command(
-        about = "Manage save states",
-        visible_alias = "s",
-        disable_help_subcommand = true,
+    #[usage(
+        help = "Manage save states",
+        alias = "s",
         after_help = "Examples:
   asobou state list                                      List every managed save state
   asobou state list 'Pokemon Emerald.gba'                Filter by ROM filename
   asobou state list 'Pokemon Emerald.gba' --core=mgba    Filter by ROM and core"
     )]
     State {
-        #[command(subcommand)]
+        #[usage(subcommand)]
         action: StateAction,
     },
-    #[command(
-        about = "Download and play a Retrobrews homebrew game",
-        visible_alias = "b",
-        arg_required_else_help = true,
-        after_help = "Downloads a supported Retrobrews homebrew ROM on first use and reuses it from the local cache thereafter.
+    #[usage(help = "Download and play a Retrobrews homebrew game", alias = "b")]
+    Brew(BrewArgs),
+}
+
+#[derive(usage::Args)]
+#[usage(
+    arg_required_else_help,
+    after_help = "Downloads a supported Retrobrews homebrew ROM on first use and reuses it from the local cache thereafter.
 
 Supported extensions: .gbc, .rom, .nes, .sms, .gba, .sfc, .d64, .tap. ROMs will be downloaded from corresponding Retrobrews repositories (https://github.com/retrobrews/nes-games for .nes, for example).
 
@@ -183,78 +177,69 @@ Examples:
   asobou brew flappybird.nes
   asobou brew pacrun.gba --renderer=ascii
   asobou brew blt.sfc --core=snes9x"
-    )]
-    Brew {
-        #[arg(help = "Homebrew ROM filename, including its extension")]
-        game: String,
-        #[command(flatten)]
-        launch: LaunchArgs,
-    },
+)]
+struct BrewArgs {
+    #[usage(help = "Homebrew ROM filename, including its extension")]
+    game: String,
+    #[usage(flatten)]
+    launch: LaunchArgs,
 }
 
-#[derive(Subcommand)]
+#[derive(usage::Subcommands)]
 enum ConfigAction {
-    #[command(
-        about = "List supported configuration keys and effective values",
-        visible_alias = "l"
+    #[usage(
+        help = "List supported configuration keys and effective values",
+        alias = "l"
     )]
     List,
-    #[command(
-        about = "Open the configuration file in an editor",
-        visible_alias = "e"
-    )]
+    #[usage(help = "Open the configuration file in an editor", alias = "e")]
     Edit,
-    #[command(
-        about = "Print the effective value of a configuration key",
-        visible_alias = "g"
-    )]
+    #[usage(help = "Print the effective value of a configuration key", alias = "g")]
     Get { key: String },
-    #[command(about = "Set a configuration override", visible_alias = "s")]
-    Set {
-        key: String,
-        #[arg(allow_hyphen_values = true)]
-        value: String,
-    },
-    #[command(about = "Remove a configuration override", visible_alias = "u")]
+    #[usage(help = "Set a configuration override", alias = "s")]
+    Set(ConfigSetArgs),
+    #[usage(help = "Remove a configuration override", alias = "u")]
     Unset { key: String },
 }
 
-#[derive(Subcommand)]
+#[derive(usage::Args)]
+#[usage(unknown_flags = "value")]
+struct ConfigSetArgs {
+    key: String,
+    value: String,
+}
+
+#[derive(usage::Subcommands)]
 enum CoreAction {
-    #[command(about = "List installed cores", visible_alias = "l")]
+    #[usage(help = "List installed cores", alias = "l")]
     List,
-    #[command(
-        about = "Install a core from buildbot.libretro.com",
-        visible_alias = "i"
-    )]
+    #[usage(help = "Install a core from buildbot.libretro.com", alias = "i")]
     Install { name: String },
-    #[command(
-        about = "Update one core or all installed cores from buildbot.libretro.com",
-        visible_alias = "u"
+    #[usage(
+        help = "Update one core or all installed cores from buildbot.libretro.com",
+        alias = "u"
     )]
     Update { name: Option<String> },
-    #[command(about = "Remove an installed core", visible_alias = "rm")]
+    #[usage(help = "Remove an installed core", alias = "rm")]
     Remove { name: String },
 }
 
-#[derive(Subcommand)]
+#[derive(usage::Subcommands)]
 enum StateAction {
-    #[command(
-        about = "List managed save states (filter by ROM and core)",
-        visible_alias = "l"
+    #[usage(
+        help = "List managed save states (filter by ROM and core)",
+        alias = "l"
     )]
     List {
-        #[arg(help = "Filter by the complete ROM filename")]
+        #[usage(help = "Filter by the complete ROM filename")]
         rom: Option<String>,
-        #[arg(short = 'c', long = "core", help = "Filter by core name")]
+        #[usage(short = 'c', long = "core", help = "Filter by core name")]
         core: Option<String>,
     },
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut command = <Args as clap::CommandFactory>::command().color(clap::ColorChoice::Never);
-    let mut matches = command.get_matches_mut();
-    let args = Args::from_arg_matches_mut(&mut matches)?;
+    let args = Args::parse();
 
     match args.command {
         Some(Command::Config { action }) => {
@@ -262,7 +247,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ConfigAction::List => commands::config::list(),
                 ConfigAction::Edit => commands::config::edit(),
                 ConfigAction::Get { key } => commands::config::get(&key),
-                ConfigAction::Set { key, value } => commands::config::set(&key, &value),
+                ConfigAction::Set(ConfigSetArgs { key, value }) => {
+                    commands::config::set(&key, &value)
+                }
                 ConfigAction::Unset { key } => commands::config::unset(&key),
             };
             if let Err(error) = result {
@@ -293,7 +280,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 return commands::state::list(rom.as_deref(), core.as_deref(), &states_dir);
             }
         },
-        Some(Command::Brew { game, launch }) => {
+        Some(Command::Brew(BrewArgs { game, launch })) => {
             let settings = load_settings();
             let cache_dir = paths::brew_cache_dir(settings.paths.cache_dir.as_deref());
             let rom = commands::brew::download(&game, &cache_dir).map_err(std::io::Error::other)?;
@@ -303,7 +290,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let Some(rom) = args.rom else {
-        command.print_help()?;
+        if let Some(help) = Args::render_help(Args::command(), false) {
+            print!("{help}");
+        }
         return Ok(());
     };
 

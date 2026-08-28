@@ -13,7 +13,7 @@ categories = ["command-line-utilities", "games"]
 [dependencies]
 base64 = "0.23"
 chrono = "0.4"
-clap = { version = "4", features = ["derive"] }
+usage = { package = "usage-rs", version = "6", features = ["validation"] }
 cpal = "0.18"
 crossterm = "0.29"
 ctrlc = "3"
