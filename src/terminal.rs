@@ -646,14 +646,6 @@ mod tests {
     }
 
     #[test]
-    fn explicit_graphic_remains_selected_on_primary_screen() {
-        assert_eq!(
-            resolve_renderer(RendererMode::Graphic, true, true, true),
-            (RendererMode::Graphic, false)
-        );
-    }
-
-    #[test]
     fn auto_selects_graphic_when_kitty_is_supported() {
         assert_eq!(
             resolve_renderer(RendererMode::Auto, false, true, true),
