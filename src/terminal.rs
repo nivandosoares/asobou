@@ -396,9 +396,11 @@ fn render_frames(
     reserved_rows: usize,
 ) -> io::Result<()> {
     let mut stdout = io::stdout().lock();
+    let mut previous_size = None;
     let result = (|| {
         while let Some(frame) = mailbox.receive() {
             let (columns, rows) = crossterm::terminal::size()?;
+            clear_if_resized(&mut stdout, &mut previous_size, (columns, rows))?;
             let viewport = Viewport {
                 columns,
                 rows: rows.saturating_sub(u16::try_from(reserved_rows).unwrap_or(u16::MAX)),
@@ -429,6 +431,18 @@ fn current_message(messages: &Mutex<Option<(String, Instant)>>) -> Option<String
             None
         }
     }
+}
+
+fn clear_if_resized(
+    out: &mut dyn Write,
+    previous_size: &mut Option<(u16, u16)>,
+    size: (u16, u16),
+) -> io::Result<()> {
+    if previous_size.is_some_and(|previous| previous != size) {
+        out.write_all(b"\x1b[2J")?;
+    }
+    *previous_size = Some(size);
+    Ok(())
 }
 
 fn probe_kitty_support(stdout: &mut dyn Write) -> bool {
@@ -737,5 +751,18 @@ mod tests {
         let lines = vec!["first".to_owned(), "second".to_owned()];
         write_status_lines(&mut output, &lines, None, 20, 1).unwrap();
         assert!(String::from_utf8(output).unwrap().contains("second"));
+    }
+
+    #[test]
+    fn terminal_resize_clears_stale_content() {
+        let mut output = Vec::new();
+        let mut previous_size = None;
+
+        clear_if_resized(&mut output, &mut previous_size, (80, 24)).unwrap();
+        clear_if_resized(&mut output, &mut previous_size, (80, 24)).unwrap();
+        assert!(output.is_empty());
+
+        clear_if_resized(&mut output, &mut previous_size, (100, 30)).unwrap();
+        assert_eq!(output, b"\x1b[2J");
     }
 }
