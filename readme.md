@@ -62,6 +62,8 @@ This loads the game _Indivisible on NES_ from https://github.com/retrobrews/nes-
 
 ## Prerequisites
 
+- Asobou requires an active internet connection to download emulator binaries from https://buildbot.libretro.com/ when needed.
+- Asobou requires you to provide the game ([ROM file](https://en.wikipedia.org/wiki/ROM_image)), as it does not bundle any game content.
 - Asobou's default renderer works with terminals that support [Terminal graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/). Here is a non-exhaustive list of supported terminals (sorted alphabetically):
   - [Ghostty](https://ghostty.org/) (Linux, macOS)
   - [iTerm2](https://iterm2.com/) (macOS)
@@ -71,8 +73,7 @@ This loads the game _Indivisible on NES_ from https://github.com/retrobrews/nes-
 
   Kitty has the best overall experience for running Asobou.
 
-- Asobou requires an active internet connection to download emulator binaries from https://buildbot.libretro.com/ when needed.
-- Asobou requires you to provide the game ([ROM file](https://en.wikipedia.org/wiki/ROM_image)), as it does not bundle any game content.
+  Note using these terminals is optional. Asobou will fallback to non-graphical rendering if the terminal does not support graphics. You can also explicitly specify the renderer to `block` or `ascii`.
 
 ## Installation
 
