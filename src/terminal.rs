@@ -197,15 +197,8 @@ impl TerminalSession {
         // Rio renders kitty graphics (with RGBA and no zlib), but its query
         // responses never reach the app through Windows ConPTY, so probing
         // always fails there; trust the environment for rio and probe
-        // everywhere else. An explicitly requested graphic renderer is
-        // probed even on the primary screen so it stays honored on
-        // capable terminals; auto mode never picks graphics on the primary
-        // screen without being asked.
-        let kitty_supported = if needs_kitty_capability(
-            settings.renderer,
-            settings.primary_screen,
-            stdout_is_terminal,
-        ) {
+        // everywhere else.
+        let kitty_supported = if needs_kitty_capability(settings.renderer, stdout_is_terminal) {
             if is_rio() {
                 true
             } else {
@@ -215,12 +208,8 @@ impl TerminalSession {
         } else {
             false
         };
-        let (selected, renderer_fell_back) = resolve_renderer(
-            settings.renderer,
-            settings.primary_screen,
-            stdout_is_terminal,
-            kitty_supported,
-        );
+        let (selected, renderer_fell_back) =
+            resolve_renderer(settings.renderer, stdout_is_terminal, kitty_supported);
         let ghostty = is_ghostty();
         let renderer: Box<dyn Renderer> = match selected {
             RendererMode::Graphic => Box::new(crate::renderer::graphic::GraphicRenderer::new(
@@ -238,10 +227,13 @@ impl TerminalSession {
         let flags = KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
             | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
             | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES;
-        if !settings.primary_screen && stdout_is_terminal {
-            stdout.write_all(ENTER_SCREEN)?;
-            stdout.flush()?;
-            lifecycle.alternate_screen = true;
+        if stdout_is_terminal {
+            enter_screen(
+                &mut stdout,
+                settings.primary_screen,
+                crossterm::terminal::size()?.1,
+            )?;
+            lifecycle.alternate_screen = !settings.primary_screen;
         }
         lifecycle.keyboard_flags = keyboard_enhancement_supported
             && crossterm::execute!(stdout, PushKeyboardEnhancementFlags(flags)).is_ok();
@@ -341,22 +333,23 @@ impl Drop for TerminalSession {
     }
 }
 
-/// Whether kitty graphics capability needs to be determined (by probe or by
-/// trusting the environment) for the requested renderer and screen layout.
-/// Auto mode never asks on the primary screen (it renders with blocks there),
-/// while an explicitly requested graphic renderer is always checked so it can
-/// be honored on capable terminals.
-fn needs_kitty_capability(
-    mode: RendererMode,
-    primary_screen: bool,
-    stdout_is_terminal: bool,
-) -> bool {
-    stdout_is_terminal
-        && match mode {
-            RendererMode::Graphic => true,
-            RendererMode::Auto => !primary_screen,
-            RendererMode::Block | RendererMode::Ascii => false,
+fn enter_screen(out: &mut dyn Write, primary_screen: bool, rows: u16) -> io::Result<()> {
+    if primary_screen {
+        if rows > 0 {
+            write!(
+                out,
+                "\x1b[{rows};1H{}\x1b[H",
+                "\n".repeat(usize::from(rows))
+            )?;
         }
+    } else {
+        out.write_all(ENTER_SCREEN)?;
+    }
+    out.flush()
+}
+
+fn needs_kitty_capability(mode: RendererMode, stdout_is_terminal: bool) -> bool {
+    stdout_is_terminal && matches!(mode, RendererMode::Auto | RendererMode::Graphic)
 }
 
 /// Choose the renderer from the requested mode and the kitty graphics
@@ -364,12 +357,11 @@ fn needs_kitty_capability(
 /// requested graphic renderer had to fall back (so the caller can warn).
 fn resolve_renderer(
     mode: RendererMode,
-    primary_screen: bool,
     stdout_is_terminal: bool,
     kitty_supported: bool,
 ) -> (RendererMode, bool) {
     match mode {
-        RendererMode::Auto if primary_screen || !stdout_is_terminal => (RendererMode::Block, false),
+        RendererMode::Auto if !stdout_is_terminal => (RendererMode::Block, false),
         RendererMode::Auto => {
             if kitty_supported {
                 (RendererMode::Graphic, false)
@@ -638,17 +630,39 @@ mod tests {
     }
 
     #[test]
-    fn primary_screen_auto_selects_block_without_probing() {
-        assert_eq!(
-            resolve_renderer(RendererMode::Auto, true, true, false),
-            (RendererMode::Block, false)
-        );
+    fn primary_screen_scrolls_existing_content_before_rendering() {
+        let mut output = Vec::new();
+        enter_screen(&mut output, true, 3).unwrap();
+        assert_eq!(output, b"\x1b[3;1H\n\n\n\x1b[H");
+    }
+
+    #[test]
+    fn alternate_screen_still_uses_a_separate_buffer() {
+        let mut output = Vec::new();
+        enter_screen(&mut output, false, 3).unwrap();
+        assert_eq!(output, ENTER_SCREEN);
     }
 
     #[test]
     fn auto_selects_graphic_when_kitty_is_supported() {
         assert_eq!(
-            resolve_renderer(RendererMode::Auto, false, true, true),
+            resolve_renderer(RendererMode::Auto, true, true),
+            (RendererMode::Graphic, false)
+        );
+    }
+
+    #[test]
+    fn auto_selects_block_when_kitty_is_unsupported() {
+        assert_eq!(
+            resolve_renderer(RendererMode::Auto, true, false),
+            (RendererMode::Block, false)
+        );
+    }
+
+    #[test]
+    fn explicit_graphic_stays_selected_when_supported() {
+        assert_eq!(
+            resolve_renderer(RendererMode::Graphic, true, true),
             (RendererMode::Graphic, false)
         );
     }
@@ -656,7 +670,7 @@ mod tests {
     #[test]
     fn explicit_graphic_falls_back_to_block_without_kitty_support() {
         assert_eq!(
-            resolve_renderer(RendererMode::Graphic, false, true, false),
+            resolve_renderer(RendererMode::Graphic, true, false),
             (RendererMode::Block, true)
         );
     }
@@ -664,44 +678,31 @@ mod tests {
     #[test]
     fn redirected_output_auto_selects_block_without_probing() {
         assert_eq!(
-            resolve_renderer(RendererMode::Auto, false, false, true),
+            resolve_renderer(RendererMode::Auto, false, true),
             (RendererMode::Block, false)
         );
     }
 
     #[test]
-    fn explicit_graphic_probes_even_on_the_primary_screen() {
-        assert!(needs_kitty_capability(RendererMode::Graphic, true, true));
+    fn explicit_graphic_probes() {
+        assert!(needs_kitty_capability(RendererMode::Graphic, true));
     }
 
     #[test]
-    fn explicit_graphic_stays_selected_on_the_primary_screen_when_supported() {
-        assert_eq!(
-            resolve_renderer(RendererMode::Graphic, true, true, true),
-            (RendererMode::Graphic, false)
-        );
-    }
-
-    #[test]
-    fn auto_never_probes_on_the_primary_screen() {
-        assert!(!needs_kitty_capability(RendererMode::Auto, true, true));
-    }
-
-    #[test]
-    fn auto_probes_off_the_primary_screen() {
-        assert!(needs_kitty_capability(RendererMode::Auto, false, true));
+    fn auto_probes() {
+        assert!(needs_kitty_capability(RendererMode::Auto, true));
     }
 
     #[test]
     fn block_and_ascii_never_probe() {
-        assert!(!needs_kitty_capability(RendererMode::Block, false, true));
-        assert!(!needs_kitty_capability(RendererMode::Ascii, false, true));
+        assert!(!needs_kitty_capability(RendererMode::Block, true));
+        assert!(!needs_kitty_capability(RendererMode::Ascii, true));
     }
 
     #[test]
     fn nothing_probes_with_redirected_output() {
-        assert!(!needs_kitty_capability(RendererMode::Graphic, false, false));
-        assert!(!needs_kitty_capability(RendererMode::Auto, false, false));
+        assert!(!needs_kitty_capability(RendererMode::Graphic, false));
+        assert!(!needs_kitty_capability(RendererMode::Auto, false));
     }
 
     #[test]
