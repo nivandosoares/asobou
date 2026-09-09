@@ -121,16 +121,16 @@ impl Lifecycle {
                 ),
             );
         }
-        if self.alternate_screen {
-            self.alternate_screen = false;
-            record_error(&mut first_error, stdout.write_all(LEAVE_SCREEN));
-        }
         if self.keyboard_flags {
             self.keyboard_flags = false;
             record_error(
                 &mut first_error,
                 crossterm::execute!(stdout, PopKeyboardEnhancementFlags),
             );
+        }
+        if self.alternate_screen {
+            self.alternate_screen = false;
+            record_error(&mut first_error, stdout.write_all(LEAVE_SCREEN));
         }
         if self.focus {
             self.focus = false;
@@ -238,13 +238,13 @@ impl TerminalSession {
         let flags = KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
             | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
             | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES;
-        lifecycle.keyboard_flags = keyboard_enhancement_supported
-            && crossterm::execute!(stdout, PushKeyboardEnhancementFlags(flags)).is_ok();
         if !settings.primary_screen && stdout_is_terminal {
             stdout.write_all(ENTER_SCREEN)?;
             stdout.flush()?;
             lifecycle.alternate_screen = true;
         }
+        lifecycle.keyboard_flags = keyboard_enhancement_supported
+            && crossterm::execute!(stdout, PushKeyboardEnhancementFlags(flags)).is_ok();
         lifecycle.graphic = selected == RendererMode::Graphic && stdout_is_terminal;
 
         let mailbox = Arc::new(LatestFrameMailbox::new());
