@@ -2,6 +2,8 @@
 
 A Linux terminal launcher and Java ME compatibility runtime for original MIDlet JARs. The terminal workflow is based on [Asobou by arianrhodsandlot](https://github.com/arianrhodsandlot/asobou), the upstream project of this GitHub fork. The game catalog, runtime, and terminal frontend use Python and Java standard libraries. [Asobou architecture reference](docs/asobou-reference.md)
 
+[Nivando Soares](https://github.com/nivandosoares) is the Java ME project author and Debian maintainer. The public package contact is `sidvandoni@gmail.com`.
+
 ## Build and install on Linux
 
 From the root of this fork, enter `j2me-terminal/`. Use a Debian or Ubuntu build machine with Python 3, GNU Make, a JDK 17 or newer, `dpkg-dev`, and `debhelper`. The resulting package includes the terminal frontend and phone runtime. APT supplies Python and a headless Java runtime. The same architecture-independent Debian package can be installed on Linux machines that have those dependencies.
@@ -47,3 +49,9 @@ PES 2010 is the first compatibility target. A smoke test opened the main menu an
 The current distribution is an unreleased Debian package. See the [publishing guide](docs/publishing.md) for the APT, Debian archive, and Snap Store paths.
 
 The repository-root MIT license is Asobou’s upstream license. The Java ME player's distribution license is pending, as recorded in its Debian release metadata.
+
+## Maintenance checks
+
+GitHub Actions builds the Debian source and binary packages on changes to this project and every Monday. The smoke test uses an original MIDlet and checks catalog discovery, framebuffer output, key input, and an RMS record across two runs. Run the same check locally with `make deb` and `python3 tests/smoke.py dist/*.deb` in a clean checkout.
+
+The [maintenance prompt](docs/maintenance-prompt.md) defines the separate weekly Codex review. It leaves changes for review in a local checkout. Publication and package signing stay under the maintainer’s control.

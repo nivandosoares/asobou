@@ -1,10 +1,13 @@
 Source: j2me-terminal
 Section: utils
 Priority: optional
-Maintainer: Local Development <j2me-terminal@example.invalid>
+Maintainer: Nivando Soares <sidvandoni@gmail.com>
 Build-Depends: debhelper-compat (= 13), default-jdk-headless (>= 2:1.17)
 Standards-Version: 4.7.4
 Rules-Requires-Root: no
+Homepage: https://github.com/nivandosoares/asobou/tree/j2me/j2me-terminal
+Vcs-Git: https://github.com/nivandosoares/asobou.git -b j2me [j2me-terminal]
+Vcs-Browser: https://github.com/nivandosoares/asobou/tree/j2me/j2me-terminal
 
 Package: j2me-terminal
 Architecture: all

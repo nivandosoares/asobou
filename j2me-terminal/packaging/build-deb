@@ -15,7 +15,7 @@ trap 'exit 1' HUP INT TERM
 
 mkdir -p "$work/source"
 cd "$project"
-cp -a .gitignore Makefile README.md j2me.py terminal_player.py src docs packaging "$work/source/"
+cp -a .gitignore Makefile README.md j2me.py terminal_player.py src docs packaging tests "$work/source/"
 mkdir "$work/source/debian"
 find debian -maxdepth 1 -type f ! -name files ! -name '*.debhelper.log' ! -name '*.substvars' \
     -exec cp -a {} "$work/source/debian/" \;
