@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -gt 1 ]; then
+    printf 'Usage: %s [OUTPUT_DIRECTORY]\n' "$0" >&2
+    exit 2
+fi
+
+project=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+output=${1:-"$project/dist"}
+case $output in /*) ;; *) output="$PWD/$output" ;; esac
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+
+mkdir -p "$work/source"
+cd "$project"
+cp -a .gitignore Makefile README.md j2me.py terminal_player.py src docs packaging "$work/source/"
+mkdir "$work/source/debian"
+find debian -maxdepth 1 -type f ! -name files ! -name '*.debhelper.log' ! -name '*.substvars' \
+    -exec cp -a {} "$work/source/debian/" \;
+cp -a debian/source "$work/source/debian/"
+if [ -f LICENSE ]; then
+    cp -a LICENSE "$work/source/"
+fi
+(
+    cd "$work/source"
+    dpkg-buildpackage -F -us -uc
+)
+
+mkdir -p "$output"
+for file in "$work"/j2me-terminal_*.deb "$work"/j2me-terminal_*.buildinfo "$work"/j2me-terminal_*.changes \
+            "$work"/j2me-terminal_*.dsc "$work"/j2me-terminal_*.tar.xz; do
+    install -m 644 "$file" "$output/"
+done

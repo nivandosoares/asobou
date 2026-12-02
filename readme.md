@@ -1,3 +1,7 @@
+## Java ME development branch
+
+This branch adds a [Java ME terminal player](j2me-terminal/README.md) inspired by Asobou's way of playing games directly in a terminal. The original [Asobou project by arianrhodsandlot](https://github.com/arianrhodsandlot/asobou) provides the design reference and the Git history for this fork. The Java ME player has its own runtime and Linux Debian packaging in `j2me-terminal/`.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-white.svg">

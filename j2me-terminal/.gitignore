@@ -1,0 +1,9 @@
+/build/
+/dist/
+/debian/.debhelper/
+/debian/j2me-terminal/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/*.debhelper.log
+/debian/*.substvars
+__pycache__/

@@ -1,0 +1,37 @@
+.TH J2ME 1
+.SH NAME
+j2me \- browse and play Java ME games in a Linux terminal
+.SH SYNOPSIS
+.B j2me
+.RB [ \-\-list ]
+.RB [ \-\-size " WIDTHxHEIGHT" ]
+.RB [ \-\-renderer " MODE" ]
+.RI [ "library directory or game JAR" ]
+.SH DESCRIPTION
+Scan a library for MIDlet archives or launch an individual archive.
+The default library is the Downloads directory in the user's home.
+Playback requires an interactive terminal.
+.SH OPTIONS
+.TP
+.B \-\-list
+Print the library without starting a game.
+.TP
+.BI \-\-size " WIDTHxHEIGHT"
+Override the phone screen size.
+.TP
+.BI \-\-renderer " MODE"
+Choose auto, graphic (Kitty protocol), block (colored half blocks), or ASCII.
+The ASCII option is spelled
+.BR ascii .
+.SH CONTROLS
+Arrow keys or W/A/S/D act as the direction pad. Enter or Space confirms.
+Z and X act as soft keys. Q or Ctrl+C quits. A mouse can send pointer
+events in terminals that support SGR mouse reporting.
+.SH FILES
+.TP
+.I $XDG_DATA_HOME/j2me-terminal/saves/
+Persistent MIDlet records. When XDG_DATA_HOME is unset, the root is
+.IR ~/.local/share .
+.SH SECURITY
+The Debian package runs game bytecode under the user's account. Use trusted
+JARs. The compatibility layer does not sandbox the game.

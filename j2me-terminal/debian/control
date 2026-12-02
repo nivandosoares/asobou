@@ -1,0 +1,15 @@
+Source: j2me-terminal
+Section: utils
+Priority: optional
+Maintainer: Local Development <j2me-terminal@example.invalid>
+Build-Depends: debhelper-compat (= 13), default-jdk-headless (>= 2:1.17)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+
+Package: j2me-terminal
+Architecture: all
+Depends: ${misc:Depends}, python3, openjdk-17-jre-headless | openjdk-21-jre-headless | openjdk-25-jre-headless | java-runtime-headless (>= 17)
+Description: Java ME game launcher for Linux terminals
+ Browse local MIDlet archives and run them with the included Java ME
+ compatibility runtime. Games render in the terminal using Kitty graphics,
+ colored blocks, or ASCII. Game archives are supplied by the user.

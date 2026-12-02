@@ -1,0 +1,10 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_install:
+	dh_auto_install --no-act
+
+override_dh_auto_clean:
+	$(MAKE) clean

@@ -1,0 +1,3 @@
+j2me.py usr/share/j2me-terminal
+terminal_player.py usr/share/j2me-terminal
+build/j2me-runtime.jar usr/share/j2me-terminal

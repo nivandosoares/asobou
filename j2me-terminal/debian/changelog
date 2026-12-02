@@ -1,0 +1,6 @@
+j2me-terminal (0.3.0~dev1) UNRELEASED; urgency=medium
+
+  * Add source packaging and a manual page for the terminal launcher.
+  * Record the first PES 2010 compatibility and packaging tests.
+
+ -- Local Development <j2me-terminal@example.invalid>  Wed, 02 Dec 2026 12:00:00 +0000
