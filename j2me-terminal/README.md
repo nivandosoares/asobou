@@ -6,7 +6,7 @@ A Linux terminal launcher and Java ME compatibility runtime for original MIDlet 
 
 ## Build and install on Linux
 
-From the root of this fork, enter `j2me-terminal/`. Use a Debian or Ubuntu build machine with Python 3, GNU Make, a JDK 17 or newer, `dpkg-dev`, and `debhelper`. The resulting package includes the terminal frontend and phone runtime. APT supplies Python and a headless Java runtime. The same architecture-independent Debian package can be installed on Linux machines that have those dependencies.
+From the root of this fork, enter `j2me-terminal/`. Use a Debian or Ubuntu build machine with Python 3, `build-essential`, a JDK 17 or newer, `dpkg-dev`, and `debhelper`. The resulting package includes the terminal frontend and phone runtime. APT supplies Python and a headless Java runtime. The same architecture-independent Debian package can be installed on Linux machines that have those dependencies.
 
 ```bash
 make deb
