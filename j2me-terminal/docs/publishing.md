@@ -4,7 +4,7 @@ The release is the launcher, its Java ME compatibility runtime, and their docume
 
 ## Publish a direct GitHub download
 
-The [0.3.0 pre-release](https://github.com/nivandosoares/asobou/releases/tag/j2me-v0.3.0) is published and downloadable. A direct GitHub download does not add the package to Debian or Ubuntu's package archives, or configure an APT update channel.
+The [0.3.1 pre-release](https://github.com/nivandosoares/asobou/releases/tag/j2me-v0.3.1) is published and downloadable. A direct GitHub download does not add the package to Debian or Ubuntu's package archives, or configure an APT update channel.
 
 1. Build with `make deb` and run the renderer suite, the packaged smoke test, and Lintian.
 2. Verify that the source and binary assets contain no game JARs, firmware, or game screenshots. Generate `SHA256SUMS` for the files users will download.
