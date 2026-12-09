@@ -1,3 +1,10 @@
+j2me-terminal (0.3.1) unstable; urgency=medium
+
+  * Close the game process cleanly on Python 3.12.
+  * Introduce standalone J2ME Terminal documentation and release instructions.
+
+ -- Nivando Soares <sidvandoni@gmail.com>  Wed, 09 Dec 2026 11:46:00 +0000
+
 j2me-terminal (0.3.0) unstable; urgency=medium
 
   * Probe for pixel graphics instead of relying on Kitty environment variables.
