@@ -303,10 +303,10 @@ def play(game, runtime, width, height, renderer):
                         terminal.write(b"\x1b_Ga=d,d=I,i=1,q=2;\x1b\\")
                     terminal.write(END)
                     terminal.flush()
-                    process.stdin.close()
-                    # Drain the last frame so Java can reach its destroy callback.
+                    # communicate closes stdin and drains stdout. Closing stdin
+                    # first breaks communicate on Python 3.12.
                     try:
-                        process.communicate(timeout=2)
+                        process.communicate(input=b"", timeout=2)
                     except subprocess.TimeoutExpired:
                         process.kill()
                         process.communicate()
