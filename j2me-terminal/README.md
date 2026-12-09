@@ -4,10 +4,10 @@ Browse and play original Java ME MIDlet JARs in a Linux terminal. The Python fro
 
 ## Install on Debian or Ubuntu
 
-Download the [0.3.0 pre-release](https://github.com/nivandosoares/asobou/releases/tag/j2me-v0.3.0) and run these commands from the directory containing the package:
+Download the [0.3.1 pre-release](https://github.com/nivandosoares/asobou/releases/tag/j2me-v0.3.1) and run these commands from the directory containing the package:
 
 ```sh
-sudo apt install ./j2me-terminal_0.3.0_all.deb
+sudo apt install ./j2me-terminal_0.3.1_all.deb
 j2me --list ~/Downloads
 j2me ~/Downloads
 ```
