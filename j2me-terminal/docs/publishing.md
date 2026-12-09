@@ -1,11 +1,21 @@
-# Publishing the Java ME terminal launcher
+# Publishing J2ME Terminal
 
 The release is the launcher, its Java ME compatibility runtime, and their documentation. PES 2010 is a local compatibility test. Keep the game JAR, firmware, original game assets, and game screenshots out of public downloads and store listings. Use a small original MIDlet for public demos and automated compatibility checks.
 
+## Publish a direct GitHub download
+
+The [0.3.0 pre-release](https://github.com/nivandosoares/asobou/releases/tag/j2me-v0.3.0) is published and downloadable. A direct GitHub download does not add the package to Debian or Ubuntu's package archives, or configure an APT update channel.
+
+1. Build with `make deb` and run the renderer suite, the packaged smoke test, and Lintian.
+2. Verify that the source and binary assets contain no game JARs, firmware, or game screenshots. Generate `SHA256SUMS` for the files users will download.
+3. On the fork's **Releases** page, choose **Draft a new release**. Use a `j2me-v<version>` tag pointing to the tested commit on `j2me`; that tag namespace is separate from upstream Asobou's `v<version>` tags.
+4. Attach the `.deb`, `.dsc`, source `.tar.xz`, and `SHA256SUMS`. List the checks actually performed and mark builds with known validation gaps as pre-releases.
+5. After publishing, open the public release and download the assets to a clean directory. Verify them with `sha256sum -c SHA256SUMS`.
+
 ## Release ownership
 
-- The Java ME project author and Debian maintainer is Nivando Soares (`sidvandoni@gmail.com`). Use the publisher account or organization that should appear in the Snap Store listing.
-- The launcher and runtime source are licensed under MIT. Keep the license text, copyright holder information, and Debian copyright metadata with all distributions. Earlier Debian builds were marked `UNRELEASED` and its maintainer address is the public Debian support contact.
+- Nivando Soares (`sidvandoni@gmail.com`) maintains J2ME Terminal and its Debian package. Use the project identity for package metadata; keep credit for Asobou upstream separate.
+- The launcher and runtime source are licensed under MIT. Keep the license text, copyright holder information, and Debian copyright metadata with all distributions. The maintainer address in Debian metadata is the public support contact.
 - Publish a source repository with an issue tracker, a tagged release, and release notes. Put the repository URL in Debian metadata and the store listing. Publish SHA-256 checksums for direct downloads and document which version each checksum covers.
 - Test the package in a clean Debian and Ubuntu environment. Check install, launch, quit, upgrade with saved data, and removal. Run Lintian on the source and binary uploads. Record Java versions and terminal modes actually tested. Before a stable release, exercise PES through a match and verify audio on a real device.
 
