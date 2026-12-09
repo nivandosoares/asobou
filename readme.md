@@ -2,16 +2,16 @@
 
 **Play original Java ME games from your Linux terminal.**
 
-Point `j2me` at a folder of MIDlet `.jar` files or open one directly. The player runs games in its own Java ME compatibility runtime, draws inside the terminal, and keeps each game's saves across sessions. No desktop emulator window or game download is needed.
+Point `j2me` at a folder of MIDlet `.jar` files or open one directly. The player runs games in its own Java ME compatibility runtime, draws inside the terminal, and keeps each game's saves across sessions. No separate desktop emulator is needed.
 
-[Download the Linux .deb](https://github.com/nivandosoares/asobou/releases/tag/j2me-v0.3.0) · [Player guide](j2me-terminal/README.md) · [Release guide](j2me-terminal/docs/publishing.md)
+[Download the Linux .deb](https://github.com/nivandosoares/asobou/releases/tag/j2me-v0.3.1) · [Player guide](j2me-terminal/README.md) · [Release guide](j2me-terminal/docs/publishing.md)
 
 ## Start playing
 
-Download `j2me-terminal_0.3.0_all.deb` from the release assets. On Debian or Ubuntu, run these commands from the download directory:
+Download `j2me-terminal_0.3.1_all.deb` from the release assets. On Debian or Ubuntu, run these commands from the download directory:
 
 ```sh
-sudo apt install ./j2me-terminal_0.3.0_all.deb
+sudo apt install ./j2me-terminal_0.3.1_all.deb
 j2me --list ~/Downloads
 j2me ~/Downloads
 ```
@@ -26,7 +26,7 @@ Already know which game you want? Run `j2me /path/to/game.jar`. Bring your own t
 
 ## Compatibility
 
-The player implements a subset of Java ME APIs. PES 2010 is the first compatibility target; menu navigation and saves have been tested, but full matches and audio are not yet verified. Version 0.3.0 is a pre-release.
+The player implements a subset of Java ME APIs. PES 2010 is the first compatibility target; menu navigation and saves have been tested, but full matches and audio are not yet verified. Version 0.3.1 is a pre-release.
 
 ## Project and credits
 
