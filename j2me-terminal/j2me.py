@@ -82,7 +82,7 @@ def main():
     parser.add_argument("--list", action="store_true", help="list games without running them")
     parser.add_argument("--size", type=screen_dimensions, default=(None, None),
                         help="override the phone screen size, for example 800x480")
-    parser.add_argument("--renderer", choices=("auto", "graphic", "block", "ascii"),
+    parser.add_argument("--renderer", choices=("auto", "graphic", "block", "braille", "ascii"),
                         default="auto")
     args = parser.parse_args()
     source = args.source.expanduser()

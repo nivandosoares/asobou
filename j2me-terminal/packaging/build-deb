@@ -25,7 +25,7 @@ if [ -f LICENSE ]; then
 fi
 (
     cd "$work/source"
-    dpkg-buildpackage -F -us -uc
+    DPKG_DEB_COMPRESSOR_TYPE=xz dpkg-buildpackage -F -us -uc
 )
 
 mkdir -p "$output"

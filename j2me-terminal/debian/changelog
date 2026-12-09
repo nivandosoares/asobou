@@ -1,3 +1,11 @@
+j2me-terminal (0.3.0) unstable; urgency=medium
+
+  * Probe for pixel graphics instead of relying on Kitty environment variables.
+  * Add an optional higher-detail Braille renderer for text terminals.
+  * Document the MIT license and include Debian copyright metadata.
+
+ -- Nivando Soares <sidvandoni@gmail.com>  Wed, 09 Dec 2026 11:30:00 +0000
+
 j2me-terminal (0.3.0~dev1) UNRELEASED; urgency=medium
 
   * Add source packaging and a manual page for the terminal launcher.

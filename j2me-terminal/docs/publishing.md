@@ -5,7 +5,7 @@ The release is the launcher, its Java ME compatibility runtime, and their docume
 ## Release ownership
 
 - The Java ME project author and Debian maintainer is Nivando Soares (`sidvandoni@gmail.com`). Use the publisher account or organization that should appear in the Snap Store listing.
-- Choose a license for the launcher and runtime you have authority to distribute. Add the license text, copyright holder information, and Debian copyright metadata. The current Debian changelog is marked `UNRELEASED` and its maintainer address is the public Debian support contact.
+- The launcher and runtime source are licensed under MIT. Keep the license text, copyright holder information, and Debian copyright metadata with all distributions. Earlier Debian builds were marked `UNRELEASED` and its maintainer address is the public Debian support contact.
 - Publish a source repository with an issue tracker, a tagged release, and release notes. Put the repository URL in Debian metadata and the store listing. Publish SHA-256 checksums for direct downloads and document which version each checksum covers.
 - Test the package in a clean Debian and Ubuntu environment. Check install, launch, quit, upgrade with saved data, and removal. Run Lintian on the source and binary uploads. Record Java versions and terminal modes actually tested. Before a stable release, exercise PES through a match and verify audio on a real device.
 

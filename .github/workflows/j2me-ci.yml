@@ -32,7 +32,8 @@ jobs:
       - name: Build source and binary packages
         run: make deb
       - name: Exercise packaged Java ME runtime
-        run: python3 tests/smoke.py dist/*.deb
+        run: |
+          python3 tests/renderers.py
+          python3 tests/smoke.py dist/*.deb
       - name: Check Debian metadata
-        # SPDX and Debian copyright metadata depend on the author's license choice.
-        run: lintian --suppress-tags no-copyright-file,no-debian-copyright-in-source dist/*.changes
+        run: lintian --profile debian --fail-on error,warning dist/*.changes

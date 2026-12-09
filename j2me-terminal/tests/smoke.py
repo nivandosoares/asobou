@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Exercise the packaged catalog, JVM, framebuffer, input, and RMS."""
 import argparse
+import errno
+import fcntl
 import os
 from pathlib import Path
 import select
+import pty
 import struct
 import subprocess
 import tempfile
+import termios
+import time
 
 
 def frame(stream):
@@ -36,6 +41,47 @@ def launch(runtime, game, save, expected):
                 player.kill()
 
 
+def check_frontend(launcher, game, root, mode, reply, expected):
+    """Run the installed CLI against a kernel PTY without a terminal window."""
+    master, slave = pty.openpty()
+    env = dict(os.environ, XDG_DATA_HOME=str(root.resolve()))
+    env.pop("DISPLAY", None)
+    env.pop("WAYLAND_DISPLAY", None)
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+        with subprocess.Popen([launcher, "--size", "16x16", "--renderer", mode, game],
+                              stdin=slave, stdout=slave, stderr=slave, env=env) as player:
+            try:
+                output = bytearray()
+                deadline = time.monotonic() + 12
+
+                def await_bytes(marker):
+                    while marker not in output:
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0 or not select.select([master], [], [], remaining)[0]:
+                            raise AssertionError(f"Missing {marker!r}: {output[:300]!r}")
+                        try:
+                            output.extend(os.read(master, 65536))
+                        except OSError as error:
+                            if error.errno != errno.EIO:
+                                raise
+                            raise AssertionError(f"Player exited: {output[:300]!r}") from error
+
+                if reply is not None:
+                    await_bytes(b";AAAA")
+                    os.write(master, reply)
+                await_bytes(expected)
+                os.write(master, b"q")
+                assert player.wait(timeout=6) == 0
+                await_bytes(b"\x1b[?1049l")
+            finally:
+                if player.poll() is None:
+                    player.kill()
+    finally:
+        os.close(slave)
+        os.close(master)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path)
@@ -62,7 +108,12 @@ def main():
         save = work / "save"
         launch(runtime, game, save, bytes((0, 127, 0)))
         launch(runtime, game, save, bytes((0, 0, 127)))
-        print("PASS: Debian catalog, MIDlet startup, framebuffer, keypad, and persistent RMS")
+        da = b"\x1b[?1;2c"
+        check_frontend(launcher, game, work/"graphics", "auto",
+                       b"\x1b_Gi=31;OK\x1b\\" + da, b"a=T,f=24")
+        check_frontend(launcher, game, work/"fallback", "auto", da, "▀".encode())
+        check_frontend(launcher, game, work/"braille", "braille", None, b"\x1b[48;2;0;127;0m ")
+        print("PASS: package, framebuffer, keypad, RMS, and three terminal paths via PTY")
 
 
 if __name__ == "__main__":

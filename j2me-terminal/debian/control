@@ -15,4 +15,4 @@ Depends: ${misc:Depends}, python3, openjdk-17-jre-headless | openjdk-21-jre-head
 Description: Java ME game launcher for Linux terminals
  Browse local MIDlet archives and run them with the included Java ME
  compatibility runtime. Games render in the terminal using Kitty graphics,
- colored blocks, or ASCII. Game archives are supplied by the user.
+ colored blocks, Braille, or ASCII. Game archives are supplied by the user.

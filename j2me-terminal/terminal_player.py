@@ -5,6 +5,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import select
 import selectors
 import shutil
 import struct
@@ -24,6 +25,10 @@ KEYS = {ord("w"): -1, ord("s"): -2, ord("a"): -3, ord("d"): -4,
         13: -5, 10: -5, 32: -5, ord("z"): -6, ord("x"): -7}
 KEYS.update({key: key for key in b"0123456789*#"})
 ESCAPE_SEQUENCE = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
+GRAPHICS_QUERY = b"\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\" + b"\x1b[c"
+GRAPHICS_REPLY = re.compile(rb"\x1b_Gi=31;[^\x1b]*\x1b\\")
+DEVICE_REPLY = re.compile(rb"\x1b\[\?[0-9;]*c")
+BRAILLE_BITS = (1, 8, 2, 16, 4, 32, 64, 128)
 MOUSE_SEQUENCE = re.compile(rb"\x1b\[<(\d+);(\d+);(\d+)([Mm])$")
 
 
@@ -57,6 +62,64 @@ def cell_frame(pixels, width, height, columns, rows, ascii_only):
             output.extend(b"\r\n")
     output.extend(b"\x1b[J")
     return output
+
+
+def braille_frame(pixels, width, height, columns, rows):
+    """Retain eight spatial samples per cell using two RGB colors."""
+    output = bytearray(b"\x1b[H")
+    columns, rows = fitted_size(width, height, columns, rows)
+    xs = [3*((2*x+1)*width//(4*columns)) for x in range(2*columns)]
+    ys = [3*width*((2*y+1)*height//(8*rows)) for y in range(4*rows)]
+    for row in range(rows):
+        offsets = ys[4*row:4*row+4]
+        for x in range(0, len(xs), 2):
+            samples = [pixels[y+i:y+i+3] for y in offsets for i in xs[x:x+2]]
+            if len(set(samples)) == 1:
+                r, g, b = samples[0]
+                output.extend(f"\x1b[48;2;{r};{g};{b}m ".encode())
+                continue
+            # Using the widest RGB channel preserves edges of similar brightness.
+            channels = list(zip(*samples))
+            values = max(channels, key=lambda c: max(c)-min(c))
+            mid = (min(values)+max(values))//2
+            mask = 0
+            colors = [[], []]
+            for color, v, bit in zip(samples, values, BRAILLE_BITS):
+                group = int(v > mid)
+                colors[group].append(color)
+                if group:
+                    mask |= bit
+            (r, g, b), (fr, fg, fb) = [
+                tuple(sum(c)//len(group) for c in zip(*group)) for group in colors
+            ]
+            output.extend(f"\x1b[38;2;{fr};{fg};{fb};48;2;{r};{g};{b}m{chr(0x2800+mask)}".encode())
+        output.extend(b"\x1b[0m\x1b[K")
+        if row + 1 < rows:
+            output.extend(b"\r\n")
+    output.extend(b"\x1b[J")
+    return output
+
+
+def choose_renderer(configured, terminal, keyboard_fd):
+    if configured != "auto":
+        return configured, b""
+    terminal.write(GRAPHICS_QUERY)
+    terminal.flush()
+    pending = bytearray()
+    end = time.monotonic() + 0.2
+    while len(pending) < 4096:
+        remaining = end - time.monotonic()
+        if remaining <= 0 or not select.select([keyboard_fd], [], [], remaining)[0]:
+            break
+        chunk = os.read(keyboard_fd, 256)
+        if not chunk:
+            break
+        pending.extend(chunk)
+        if DEVICE_REPLY.search(pending):
+            break
+    match = GRAPHICS_REPLY.search(pending)
+    renderer = "graphic" if match and match.group().endswith(b";OK\x1b\\") else "block"
+    return renderer, DEVICE_REPLY.sub(b"", GRAPHICS_REPLY.sub(b"", pending))
 
 
 def kitty_frame(pixels, width, height, columns, rows):
@@ -131,6 +194,14 @@ class Keyboard:
                     len(self.pending) < 32 and not ESCAPE_SEQUENCE.match(self.pending)
                 ):
                     return True
+                if self.pending.startswith(b"\x1b_"):
+                    # Ignore graphics replies that arrive after the startup probe.
+                    end = self.pending.find(b"\x1b\\", 2)
+                    if end < 0 and len(self.pending) < 512:
+                        return True
+                    if end >= 0:
+                        self.pending = self.pending[end+2:]
+                        continue
                 sequence = ESCAPE_SEQUENCE.match(self.pending)
                 if sequence:
                     self.pending = self.pending[sequence.end():]
@@ -174,9 +245,6 @@ def play(game, runtime, width, height, renderer):
     data.mkdir(mode=0o700, parents=True, exist_ok=True)
     command = [java, "-Djava.awt.headless=true", "-jar", str(runtime), str(game.resolve()),
                str(width), str(height), str(data)]
-    if renderer == "auto":
-        renderer = "graphic" if os.getenv("KITTY_WINDOW_ID") or os.getenv("TERM") == "xterm-kitty" else "block"
-
     terminal = sys.stdout.buffer
     keyboard_fd = sys.stdin.fileno()
     original = termios.tcgetattr(keyboard_fd)
@@ -191,6 +259,7 @@ def play(game, runtime, width, height, renderer):
                                   stderr=log, bufsize=0, cwd=data, start_new_session=True) as process:
                 try:
                     tty.setcbreak(keyboard_fd)
+                    renderer, pending = choose_renderer(renderer, terminal, keyboard_fd)
                     terminal.write(START)
                     terminal.flush()
                     keys = Keyboard(process.stdin, width, height)
@@ -198,7 +267,7 @@ def play(game, runtime, width, height, renderer):
                     with selectors.DefaultSelector() as events:
                         events.register(keyboard_fd, selectors.EVENT_READ)
                         events.register(process.stdout, selectors.EVENT_READ)
-                        running = True
+                        running = keys.read(pending)
                         while running:
                             for event, _ in events.select(0.04):
                                 if event.fileobj == keyboard_fd:
@@ -215,9 +284,14 @@ def play(game, runtime, width, height, renderer):
                                 if len(incoming) >= frame_size:
                                     frame = bytes(incoming[:frame_size])
                                     del incoming[:frame_size]
-                                    draw = kitty_frame if renderer == "graphic" else cell_frame
-                                    args = () if renderer == "graphic" else (renderer == "ascii",)
-                                    terminal.write(draw(frame, width, height, *screen_size(), *args))
+                                    display = (frame, width, height, *screen_size())
+                                    if renderer == "graphic":
+                                        output = kitty_frame(*display)
+                                    elif renderer == "braille":
+                                        output = braille_frame(*display)
+                                    else:
+                                        output = cell_frame(*display, renderer == "ascii")
+                                    terminal.write(output)
                                     terminal.flush()
                             if running:
                                 keys.expire()

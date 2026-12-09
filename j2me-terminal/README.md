@@ -10,7 +10,7 @@ From the root of this fork, enter `j2me-terminal/`. Use a Debian or Ubuntu build
 
 ```bash
 make deb
-sudo apt install ./dist/j2me-terminal_0.3.0~dev1_all.deb
+sudo apt install ./dist/j2me-terminal_0.3.0_all.deb
 j2me --list ~/Downloads
 j2me ~/Downloads
 ```
@@ -23,7 +23,7 @@ j2me ~/Downloads/pes_2010_800x480_162221.jar
 
 ## Display and controls
 
-The launcher reads a resolution from a filename when available and otherwise uses 240×320. The reference PES JAR has a misleading filename, so the launcher defaults that file to the 480×800 portrait size declared by the game code. Set `--size WIDTHxHEIGHT` to override the automatic choice. Kitty terminals use pixel graphics automatically. Use `--renderer graphic` to select Kitty graphics explicitly, `--renderer block` for colored half-blocks, or `--renderer ascii` for monochrome text.
+The launcher reads a resolution from a filename when available and otherwise uses 240×320. The reference PES JAR has a misleading filename, so the launcher defaults that file to the 480×800 portrait size declared by the game code. Set `--size WIDTHxHEIGHT` to override the automatic choice. The default probes for the Kitty graphics protocol and sends the full RGB frame if supported. On other terminals, it uses colored half-blocks. Try `--renderer braille` for eight detail samples per cell instead of two, at the same display size; this requires a font that supports Braille. You can also force `graphic`, `block`, or `ascii`.
 
 | Terminal key | Phone input |
 | --- | --- |
@@ -46,9 +46,9 @@ The frontend owns the terminal and hands keys to the child JVM. The JVM loads th
 
 PES 2010 is the first compatibility target. A smoke test opened the main menu and the UEFA Competitions submenu and created an RMS configuration record. A full match and audible playback still need testing. Games using networking, vendor-specific extensions, or other MIDP APIs may need additional work. Once a game runs, use the same JAR and data directory when comparing compatibility across revisions.
 
-The current distribution is an unreleased Debian package. See the [publishing guide](docs/publishing.md) for the APT, Debian archive, and Snap Store paths.
+The Debian package can be published through GitHub Releases. See the [publishing guide](docs/publishing.md) for the APT, Debian archive, and Snap Store paths.
 
-The repository-root MIT license is Asobou’s upstream license. The Java ME player's distribution license is pending, as recorded in its Debian release metadata.
+The repository-root MIT license is Asobou’s upstream license. The Java ME player source is licensed under [MIT](LICENSE); games are not included.
 
 ## Maintenance checks
 
