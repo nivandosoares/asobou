@@ -72,8 +72,11 @@ def check_frontend(launcher, game, root, mode, reply, expected):
                     os.write(master, reply)
                 await_bytes(expected)
                 os.write(master, b"q")
-                assert player.wait(timeout=6) == 0
+                # Keep draining: a block frame can exceed the PTY buffer and
+                # the player cannot process q until its output unblocks.
                 await_bytes(b"\x1b[?1049l")
+                exit_code = player.wait(timeout=6)
+                assert exit_code == 0, f"Player exited with {exit_code}: {output[-500:]!r}"
             finally:
                 if player.poll() is None:
                     player.kill()
