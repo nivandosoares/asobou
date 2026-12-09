@@ -1,25 +1,22 @@
-# Java ME Terminal Library
+# J2ME Terminal: player guide
 
-A Linux terminal launcher and Java ME compatibility runtime for original MIDlet JARs. The terminal workflow is based on [Asobou by arianrhodsandlot](https://github.com/arianrhodsandlot/asobou), the upstream project of this GitHub fork. The game catalog, runtime, and terminal frontend use Python and Java standard libraries. [Asobou architecture reference](docs/asobou-reference.md)
+Browse and play original Java ME MIDlet JARs in a Linux terminal. The Python frontend manages the library, display, and input; the headless Java runtime runs the game and produces RGB frames.
 
-[Nivando Soares](https://github.com/nivandosoares) is the Java ME project author and Debian maintainer. The public package contact is `sidvandoni@gmail.com`.
+## Install on Debian or Ubuntu
 
-## Build and install on Linux
+Download the [0.3.0 pre-release](https://github.com/nivandosoares/asobou/releases/tag/j2me-v0.3.0) and run these commands from the directory containing the package:
 
-From the root of this fork, enter `j2me-terminal/`. Use a Debian or Ubuntu build machine with Python 3, `build-essential`, a JDK 17 or newer, `dpkg-dev`, and `debhelper`. The resulting package includes the terminal frontend and phone runtime. APT supplies Python and a headless Java runtime. The same architecture-independent Debian package can be installed on Linux machines that have those dependencies.
-
-```bash
-make deb
-sudo apt install ./dist/j2me-terminal_0.3.0_all.deb
+```sh
+sudo apt install ./j2me-terminal_0.3.0_all.deb
 j2me --list ~/Downloads
 j2me ~/Downloads
 ```
 
-Run from the checkout with `make` and `python3 j2me.py ~/Downloads`. To launch a single game after installation, pass its JAR path.
+To skip the catalog, pass a trusted game directly: `j2me /path/to/game.jar`. The package includes the frontend and runtime; APT resolves their dependencies.
 
-```bash
-j2me ~/Downloads/pes_2010_800x480_162221.jar
-```
+## Build from source
+
+From `j2me-terminal/`, use Python 3, `build-essential`, JDK 17 or newer, `dpkg-dev`, and `debhelper`. Run `make deb` to build the package in `dist/`. To run directly from the checkout, use `make` followed by `python3 j2me.py ~/Downloads`.
 
 ## Display and controls
 
@@ -46,12 +43,12 @@ The frontend owns the terminal and hands keys to the child JVM. The JVM loads th
 
 PES 2010 is the first compatibility target. A smoke test opened the main menu and the UEFA Competitions submenu and created an RMS configuration record. A full match and audible playback still need testing. Games using networking, vendor-specific extensions, or other MIDP APIs may need additional work. Once a game runs, use the same JAR and data directory when comparing compatibility across revisions.
 
-The Debian package can be published through GitHub Releases. See the [publishing guide](docs/publishing.md) for the APT, Debian archive, and Snap Store paths.
+The `.deb` is available as a direct GitHub Releases download. See the [release guide](docs/publishing.md) for verification, package publication, and other distribution channels.
 
-The repository-root MIT license is Asobou’s upstream license. The Java ME player source is licensed under [MIT](LICENSE); games are not included.
+J2ME Terminal is developed by [Nivando Soares](https://github.com/nivandosoares) and licensed under [MIT](LICENSE). [Asobou by arianrhodsandlot](https://github.com/arianrhodsandlot/asobou) inspired the terminal workflow; its original sources and license are retained at the repository root. Games are not included.
 
 ## Maintenance checks
 
-GitHub Actions builds the Debian source and binary packages on changes to this project and every Monday. The smoke test uses an original MIDlet and checks catalog discovery, framebuffer output, key input, and an RMS record across two runs. Run the same check locally with `make deb` and `python3 tests/smoke.py dist/*.deb` in a clean checkout.
+GitHub Actions builds the Debian source and binary packages on changes to this project and every Monday. The smoke test uses an original MIDlet and checks catalog discovery, framebuffer output, key input, and an RMS record across two runs. Run the same check locally with `make deb`, `python3 tests/renderers.py`, and `python3 tests/smoke.py dist/*.deb` in a clean checkout.
 
 The [maintenance prompt](docs/maintenance-prompt.md) defines the separate weekly Codex review. It leaves changes for review in a local checkout. Publication and package signing stay under the maintainer’s control.
