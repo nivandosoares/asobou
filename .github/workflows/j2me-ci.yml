@@ -36,4 +36,5 @@ jobs:
           python3 tests/renderers.py
           python3 tests/smoke.py dist/*.deb
       - name: Check Debian metadata
-        run: lintian --profile debian --fail-on error,warning dist/*.changes
+        # Ubuntu 24.04's Lintian data predates the declared Debian Policy version.
+        run: lintian --profile debian --fail-on error,warning --suppress-tags newer-standards-version dist/*.changes
