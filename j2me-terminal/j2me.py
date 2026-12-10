@@ -6,7 +6,7 @@ import re
 import sys
 import zipfile
 
-from terminal_player import play
+from terminal_player import play, renderer_info
 
 
 def manifest_fields(data):
@@ -82,9 +82,14 @@ def main():
     parser.add_argument("--list", action="store_true", help="list games without running them")
     parser.add_argument("--size", type=screen_dimensions, default=(None, None),
                         help="override the phone screen size, for example 800x480")
-    parser.add_argument("--renderer", choices=("auto", "graphic", "block", "braille", "ascii"),
+    parser.add_argument("--renderer", choices=("auto", "graphic", "sixel", "block", "braille", "ascii"),
                         default="auto")
+    parser.add_argument("--renderer-info", action="store_true",
+                        help="show which renderer this terminal uses and why, without launching a game")
     args = parser.parse_args()
+    if args.renderer_info:
+        print(renderer_info(args.renderer))
+        return 0
     source = args.source.expanduser()
 
     if source.is_dir():
