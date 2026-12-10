@@ -12,7 +12,8 @@ Vcs-Browser: https://github.com/nivandosoares/asobou/tree/j2me/j2me-terminal
 Package: j2me-terminal
 Architecture: all
 Depends: ${misc:Depends}, python3, openjdk-17-jre-headless | openjdk-21-jre-headless | openjdk-25-jre-headless | java-runtime-headless (>= 17)
+Recommends: python3-pil
 Description: Java ME game launcher for Linux terminals
  Browse local MIDlet archives and run them with the included Java ME
- compatibility runtime. Games render in the terminal using Kitty graphics,
- colored blocks, Braille, or ASCII. Game archives are supplied by the user.
+ compatibility runtime. Games render using Kitty graphics, Sixel, colored
+ blocks, Braille, or ASCII. Game archives are supplied by the user.

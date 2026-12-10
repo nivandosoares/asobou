@@ -6,6 +6,7 @@ j2me \- browse and play Java ME games in a Linux terminal
 .RB [ \-\-list ]
 .RB [ \-\-size " WIDTHxHEIGHT" ]
 .RB [ \-\-renderer " MODE" ]
+.RB [ \-\-renderer-info ]
 .RI [ "library directory or game JAR" ]
 .SH DESCRIPTION
 Scan a library for MIDlet archives or launch an individual archive.
@@ -20,11 +21,14 @@ Print the library without starting a game.
 Override the phone screen size.
 .TP
 .BI \-\-renderer " MODE"
-Choose auto, graphic (Kitty protocol), block (colored half blocks), braille
-(two-color detail using a Braille-capable font), or ASCII.
-Auto probes for pixel graphics before falling back to colored half blocks.
+Choose auto, graphic (Kitty protocol), sixel, block (colored quadrants),
+braille (two-color detail using a Braille-capable font), or ASCII.
+Auto prefers Kitty, then Sixel if supported with Pillow, then colored quadrants.
 The ASCII option is spelled
 .BR ascii .
+.TP
+\fB\-\-renderer-info\fR
+Report the selected renderer and why, without launching a game. Sixel rendering uses python3-pil.
 .SH CONTROLS
 Arrow keys or W/A/S/D act as the direction pad. Enter or Space confirms.
 Z and X act as soft keys. Q or Ctrl+C quits. A mouse can send pointer

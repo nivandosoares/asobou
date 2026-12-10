@@ -71,6 +71,12 @@ def check_frontend(launcher, game, root, mode, reply, expected):
                     await_bytes(b";AAAA")
                     os.write(master, reply)
                 await_bytes(expected)
+                # Resize a static game without sending a gameplay key. The
+                # cached frame must repaint even if the MIDlet draws nothing.
+                output.clear()
+                fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 18, 60, 0, 0))
+                await_bytes(b"\x1b[2J")
+                await_bytes(expected)
                 os.write(master, b"q")
                 # Keep draining: a block frame can exceed the PTY buffer and
                 # the player cannot process q until its output unblocks.
@@ -114,9 +120,17 @@ def main():
         da = b"\x1b[?1;2c"
         check_frontend(launcher, game, work/"graphics", "auto",
                        b"\x1b_Gi=31;OK\x1b\\" + da, b"a=T,f=24")
-        check_frontend(launcher, game, work/"fallback", "auto", da, "▀".encode())
+        check_frontend(launcher, game, work/"fallback", "auto", da, b"\x1b[48;2;0;127;0m ")
+        check_frontend(launcher, game, work/"ascii", "ascii", None, b"\x1b[H-")
         check_frontend(launcher, game, work/"braille", "braille", None, b"\x1b[48;2;0;127;0m ")
-        print("PASS: package, framebuffer, keypad, RMS, and three terminal paths via PTY")
+        try:
+            import PIL
+        except ImportError:
+            pass
+        else:
+            check_frontend(launcher, game, work/"sixel", "auto",
+                           b"\x1b[6;16;8t\x1b[?65;1;4;22c", b'\x1bP0;0;0q"1;1;')
+        print("PASS: package, framebuffer, keypad, RMS, and terminal paths via PTY")
 
 
 if __name__ == "__main__":

@@ -4,10 +4,10 @@ Browse and play original Java ME MIDlet JARs in a Linux terminal. The Python fro
 
 ## Install on Debian or Ubuntu
 
-Download the [0.3.1 pre-release](https://github.com/nivandosoares/asobou/releases/tag/j2me-v0.3.1) and run these commands from the directory containing the package:
+Download the [0.3.2 pre-release](https://github.com/nivandosoares/asobou/releases/tag/j2me-v0.3.2) and run these commands from the directory containing the package:
 
 ```sh
-sudo apt install ./j2me-terminal_0.3.1_all.deb
+sudo apt install ./j2me-terminal_0.3.2_all.deb
 j2me --list ~/Downloads
 j2me ~/Downloads
 ```
@@ -20,7 +20,9 @@ From `j2me-terminal/`, use Python 3, `build-essential`, JDK 17 or newer, `dpkg-d
 
 ## Display and controls
 
-The launcher reads a resolution from a filename when available and otherwise uses 240×320. The reference PES JAR has a misleading filename, so the launcher defaults that file to the 480×800 portrait size declared by the game code. Set `--size WIDTHxHEIGHT` to override the automatic choice. The default probes for the Kitty graphics protocol and sends the full RGB frame if supported. On other terminals, it uses colored half-blocks. Try `--renderer braille` for eight detail samples per cell instead of two, at the same display size; this requires a font that supports Braille. You can also force `graphic`, `block`, or `ascii`.
+The launcher reads a resolution from a filename when available and otherwise uses 240×320. The reference PES JAR has a misleading filename, so the launcher defaults that file to the 480×800 portrait size declared by the game code. Set `--size WIDTHxHEIGHT` to override the automatic choice. The default probes for the Kitty graphics protocol and sends the full RGB frame if supported. On text-only terminals, it uses colored quadrants. Run `j2me --renderer-info` to see what was detected without opening a game. On terminals that advertise Sixel and report cell geometry, auto mode uses Sixel when Pillow (Debian: `python3-pil`) is available. Kitty graphics take priority; plain terminals fall back to text. Use `--renderer sixel` to override capability detection only if you know your terminal supports it. Sixel uses an indexed palette of up to 256 colors and fits the same terminal area as text mode. It does not alter the game or its logical resolution.
+
+Try `--renderer braille` for eight detail samples per cell instead of four, at the same display size; this requires a font that supports Braille. You can also force `graphic`, `sixel`, `block`, or `ascii`.
 
 | Terminal key | Phone input |
 | --- | --- |
@@ -52,3 +54,7 @@ J2ME Terminal is developed by [Nivando Soares](https://github.com/nivandosoares)
 GitHub Actions builds the Debian source and binary packages on changes to this project and every Monday. The smoke test uses an original MIDlet and checks catalog discovery, framebuffer output, key input, and an RMS record across two runs. Run the same check locally with `make deb`, `python3 tests/renderers.py`, and `python3 tests/smoke.py dist/*.deb` in a clean checkout.
 
 The [maintenance prompt](docs/maintenance-prompt.md) defines the separate weekly Codex review. It leaves changes for review in a local checkout. Publication and package signing stay under the maintainer’s control.
+
+### Detail in text modes
+
+Block mode uses four area samples and two colors per cell (quadrant glyphs). Braille uses eight area samples with two colors. ASCII uses four area samples to choose an ASCII shade or preserve a strong edge. These modes share the existing terminal footprint; they cannot display every source pixel or recreate missing game artwork. Kitty still receives the full RGB framebuffer.

@@ -18,6 +18,12 @@ import tty
 import zlib
 
 
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
+
 START = b"\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1006h"
 END = b"\x1b[?1006l\x1b[?1002l\x1b[0m\x1b[?25h\x1b[?1049l"
 ARROWS = {b"A": -1, b"B": -2, b"C": -4, b"D": -3}
@@ -25,7 +31,9 @@ KEYS = {ord("w"): -1, ord("s"): -2, ord("a"): -3, ord("d"): -4,
         13: -5, 10: -5, 32: -5, ord("z"): -6, ord("x"): -7}
 KEYS.update({key: key for key in b"0123456789*#"})
 ESCAPE_SEQUENCE = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
-GRAPHICS_QUERY = b"\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\" + b"\x1b[c"
+KITTY_QUERY = b"\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\"
+GRAPHICS_QUERY = KITTY_QUERY + b"\x1b[16t\x1b[c"
+CELL_REPLY = re.compile(rb"\x1b\[6;([0-9]{1,3});([0-9]{1,3})t")
 GRAPHICS_REPLY = re.compile(rb"\x1b_Gi=31;[^\x1b]*\x1b\\")
 DEVICE_REPLY = re.compile(rb"\x1b\[\?[0-9;]*c")
 BRAILLE_BITS = (1, 8, 2, 16, 4, 32, 64, 128)
@@ -42,71 +50,116 @@ def fitted_size(width, height, columns, rows):
     return max(1, round(width * scale)), max(1, round(height * scale / 2))
 
 
-def cell_frame(pixels, width, height, columns, rows, ascii_only):
+QUADRANTS = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█"
+ASCII_SHADES = b" .:-=+*#%@"
+
+
+def sample_grid(pixels, width, height, columns, rows):
+    """Use area samples instead of discarding all but one pixel per region."""
+    if Image is not None:
+        image = Image.frombytes("RGB", (width, height), pixels)
+        return image.resize((columns, rows), Image.Resampling.BOX).tobytes()
+    # Keep the text renderers functional on minimal installations without
+    # Pillow. Four stratified taps per region approximate the same area.
+    x_grid = [(3*((4*x+1)*width//(4*columns)), 3*((4*x+3)*width//(4*columns)))
+              for x in range(columns)]
+    result = bytearray()
+    for y in range(rows):
+        first = 3*width*((4*y+1)*height//(4*rows))
+        second = 3*width*((4*y+3)*height//(4*rows))
+        for left, right in x_grid:
+            for channel in range(3):
+                result.append((pixels[first+left+channel] + pixels[first+right+channel]
+                               + pixels[second+left+channel] + pixels[second+right+channel]+2)//4)
+    return result
+
+
+def two_color_cell(samples, bits, glyph):
+    if len(set(map(bytes, samples))) == 1:
+        r, g, b = samples[0]
+        return f"\x1b[48;2;{r};{g};{b}m ".encode()
+    channels = list(zip(*samples))
+    values = max(channels, key=lambda c: max(c)-min(c))
+    midpoint = (min(values)+max(values))//2
+    mask = 0
+    colors = [[], []]
+    for color, v, bit in zip(samples, values, bits):
+        group = int(v > midpoint)
+        colors[group].append(color)
+        if group:
+            mask |= bit
+    (r, g, b), (fr, fg, fb) = [
+        tuple(sum(c)//len(group) for c in zip(*group)) for group in colors
+    ]
+    return f"\x1b[38;2;{fr};{fg};{fb};48;2;{r};{g};{b}m{glyph(mask)}".encode()
+
+
+def ascii_character(samples):
+    a, b, c, d = [(54*r + 183*g + 19*b) >> 8 for r, g, b in samples]
+    # Distinguish a strong edge from a flat gray patch of equal average
+    # brightness. Stick to plain ASCII glyphs for restricted terminals.
+    strength, glyph = max(((abs(a+c-b-d), ord("|")), (abs(a+b-c-d), ord("-")),
+                           (abs(a+d-b-c), ord(chr(92) if a+d>b+c else "/"))))
+    if strength >= 150 and max(a,b,c,d)-min(a,b,c,d) >= 85:
+        return glyph
+    return ASCII_SHADES[((a+b+c+d)*(len(ASCII_SHADES)-1)+510)//1020]
+
+
+def text_frame(pixels, width, height, columns, rows, mode):
+    columns, rows = fitted_size(width,height,columns,rows)
+    bands = 4 if mode == "braille" else 2
+    stride = columns*6
+    grid = sample_grid(pixels,width,height,2*columns,bands*rows)
     output = bytearray(b"\x1b[H")
-    columns, rows = fitted_size(width, height, columns, rows)
-    x_offsets = [3 * (x * width // columns) for x in range(columns)]
     for row in range(rows):
-        top = (2 * row * height // (2 * rows)) * width * 3
-        bottom = ((2 * row + 1) * height // (2 * rows)) * width * 3
-        for offset in x_offsets:
-            r, g, b = pixels[top + offset:top + offset + 3]
-            if ascii_only:
-                shades = b" .:-=+*#%@"
-                output.append(shades[(r * 30 + g * 59 + b * 11) * (len(shades) - 1) // 25500])
+        for col in range(columns):
+            start = bands*row*stride+col*6
+            samples = tuple(bytes(grid[i:i+3]) for band in range(bands)
+                            for i in (start+band*stride,start+band*stride+3))
+            if mode == "ascii":
+                output.append(ascii_character(samples))
+            elif mode == "braille":
+                output.extend(two_color_cell(samples,BRAILLE_BITS,lambda mask: chr(0x2800+mask)))
             else:
-                r2, g2, b2 = pixels[bottom + offset:bottom + offset + 3]
-                output.extend(f"\x1b[38;2;{r};{g};{b};48;2;{r2};{g2};{b2}m▀".encode())
+                output.extend(two_color_cell(samples,(1,2,4,8),QUADRANTS.__getitem__))
         output.extend(b"\x1b[0m\x1b[K")
         if row + 1 < rows:
             output.extend(b"\r\n")
     output.extend(b"\x1b[J")
     return output
+
+
+def cell_frame(pixels, width, height, columns, rows, ascii_only):
+    return text_frame(pixels,width,height,columns,rows,"ascii" if ascii_only else "block")
 
 
 def braille_frame(pixels, width, height, columns, rows):
-    """Retain eight spatial samples per cell using two RGB colors."""
-    output = bytearray(b"\x1b[H")
-    columns, rows = fitted_size(width, height, columns, rows)
-    xs = [3*((2*x+1)*width//(4*columns)) for x in range(2*columns)]
-    ys = [3*width*((2*y+1)*height//(8*rows)) for y in range(4*rows)]
-    for row in range(rows):
-        offsets = ys[4*row:4*row+4]
-        for x in range(0, len(xs), 2):
-            samples = [pixels[y+i:y+i+3] for y in offsets for i in xs[x:x+2]]
-            if len(set(samples)) == 1:
-                r, g, b = samples[0]
-                output.extend(f"\x1b[48;2;{r};{g};{b}m ".encode())
-                continue
-            # Using the widest RGB channel preserves edges of similar brightness.
-            channels = list(zip(*samples))
-            values = max(channels, key=lambda c: max(c)-min(c))
-            mid = (min(values)+max(values))//2
-            mask = 0
-            colors = [[], []]
-            for color, v, bit in zip(samples, values, BRAILLE_BITS):
-                group = int(v > mid)
-                colors[group].append(color)
-                if group:
-                    mask |= bit
-            (r, g, b), (fr, fg, fb) = [
-                tuple(sum(c)//len(group) for c in zip(*group)) for group in colors
-            ]
-            output.extend(f"\x1b[38;2;{fr};{fg};{fb};48;2;{r};{g};{b}m{chr(0x2800+mask)}".encode())
-        output.extend(b"\x1b[0m\x1b[K")
-        if row + 1 < rows:
-            output.extend(b"\r\n")
-    output.extend(b"\x1b[J")
-    return output
+    return text_frame(pixels,width,height,columns,rows,"braille")
+
+
+def cell_pixels(fd):
+    """Read pixel geometry from the PTY where the emulator supplies it."""
+    try:
+        rows, columns, width, height = struct.unpack(
+            "HHHH", fcntl.ioctl(fd, termios.TIOCGWINSZ, b"\0" * 8)
+        )
+    except OSError:
+        return None
+    if min(rows, columns, width, height):
+        return (width // columns or 1, height // rows or 1)
+    return None
 
 
 def choose_renderer(configured, terminal, keyboard_fd):
-    if configured != "auto":
-        return configured, b""
+    """Return renderer, buffered keyboard input, cell pixel size, and reason."""
+    if configured not in ("auto", "sixel"):
+        return configured, b"", None, "selected explicitly"
+    if configured == "sixel" and Image is None:
+        raise ValueError("Sixel requires python3-pil.")
     terminal.write(GRAPHICS_QUERY)
     terminal.flush()
     pending = bytearray()
-    end = time.monotonic() + 0.2
+    end = time.monotonic() + 0.25
     while len(pending) < 4096:
         remaining = end - time.monotonic()
         if remaining <= 0 or not select.select([keyboard_fd], [], [], remaining)[0]:
@@ -117,9 +170,88 @@ def choose_renderer(configured, terminal, keyboard_fd):
         pending.extend(chunk)
         if DEVICE_REPLY.search(pending):
             break
-    match = GRAPHICS_REPLY.search(pending)
-    renderer = "graphic" if match and match.group().endswith(b";OK\x1b\\") else "block"
-    return renderer, DEVICE_REPLY.sub(b"", GRAPHICS_REPLY.sub(b"", pending))
+    graphics = GRAPHICS_REPLY.search(pending)
+    device = DEVICE_REPLY.search(pending)
+    metric = CELL_REPLY.search(pending)
+    geometry = cell_pixels(keyboard_fd)
+    if not geometry and metric and all(int(v) for v in metric.groups()):
+        geometry = tuple(int(v) for v in metric.groups()[::-1])
+    keys = GRAPHICS_REPLY.sub(b"", DEVICE_REPLY.sub(b"", CELL_REPLY.sub(b"", pending)))
+    if configured == "auto" and graphics and graphics[0].endswith(b";OK\x1b\\"):
+        return "graphic", keys, None, "Kitty graphics probe returned OK"
+    supports_sixel = device and b"4" in device[0][3:-1].split(b";")[1:]
+    if configured == "sixel" or supports_sixel:
+        if geometry and Image is not None:
+            return "sixel", keys, geometry, (
+                "selected explicitly" if configured == "sixel" else "terminal advertises Sixel"
+            )
+        reason = ("Sixel requires python3-pil" if Image is None
+                  else "terminal did not report pixel geometry for Sixel")
+        if configured == "sixel":
+            raise ValueError(reason)
+        return "block", keys, None, reason
+    return "block", keys, None, "terminal did not confirm Kitty or Sixel graphics"
+
+
+def renderer_info(configured):
+    if configured not in ("auto", "sixel"):
+        return f"{configured}: selected explicitly"
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise ValueError("Renderer detection requires an interactive Linux terminal.")
+    fd = sys.stdin.fileno()
+    original = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        renderer, _, geometry, reason = choose_renderer(configured, sys.stdout.buffer, fd)
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, original)
+    suffix = f" ({geometry[0]}x{geometry[1]} pixels per cell)" if geometry else ""
+    return f"{renderer}: {reason}{suffix}"
+
+
+SIXEL_RUN = re.compile(rb"(.)\1{3,}")
+
+
+def sixel_frame(pixels, width, height, columns, rows, geometry):
+    """Draw opaque Sixel into the same cell footprint as the text fallback."""
+    columns, rows = fitted_size(width, height, columns, rows)
+    area_w, area_h = columns * geometry[0], rows * geometry[1]
+    scale = min(area_w / width, area_h / height, 1)
+    w, h = max(1, round(width * scale)), max(1, round(height * scale))
+    image = Image.frombytes("RGB", (width, height), pixels)
+    if (w, h) != (width, height):
+        image = image.resize((w, h), Image.Resampling.LANCZOS)
+    indexed = image.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
+    palette = indexed.getpalette()
+    # Sixel palette channels use percentages rather than 8-bit intensities.
+    output = bytearray(f'\x1b[H\x1bP0;0;0q"1;1;{w};{h}'.encode())
+    indices = indexed.tobytes()
+    for color in sorted(set(indices)):
+        r, g, b = ((100 * c + 127) // 255 for c in palette[3*color:3*color+3])
+        output.extend(f"#{color};2;{r};{g};{b}".encode())
+    empty = b"?" * w
+    for y in range(0, h, 6):
+        planes = {}
+        for offset, bit in enumerate((1, 2, 4, 8, 16, 32)):
+            if y + offset >= h:
+                break
+            start = (y + offset) * w
+            for x, color in enumerate(indices[start:start+w]):
+                plane = planes.get(color)
+                if plane is None:
+                    plane = planes[color] = bytearray(empty)
+                plane[x] = ((plane[x] - 63) | bit) + 63
+        for i, (color, plane) in enumerate(planes.items()):
+            if i:
+                output.extend(b"$")
+            output.extend(f"#{color}".encode())
+            output.extend(SIXEL_RUN.sub(
+                lambda m: f"!{len(m[0])}".encode() + m[1], plane.rstrip(b"?")
+            ))
+        if y + 6 < h:
+            output.extend(b"-")
+    output.extend(b"\x1b\\")
+    return output
 
 
 def kitty_frame(pixels, width, height, columns, rows):
@@ -259,7 +391,10 @@ def play(game, runtime, width, height, renderer):
                                   stderr=log, bufsize=0, cwd=data, start_new_session=True) as process:
                 try:
                     tty.setcbreak(keyboard_fd)
-                    renderer, pending = choose_renderer(renderer, terminal, keyboard_fd)
+                    renderer, pending, cell_geometry, _ = choose_renderer(renderer, terminal, keyboard_fd)
+                    last_viewport = None
+                    last_frame = None
+                    frame = None
                     terminal.write(START)
                     terminal.flush()
                     keys = Keyboard(process.stdin, width, height)
@@ -281,20 +416,35 @@ def play(game, runtime, width, height, renderer):
                                     running = False
                                     break
                                 incoming.extend(chunk)
-                                if len(incoming) >= frame_size:
-                                    frame = bytes(incoming[:frame_size])
-                                    del incoming[:frame_size]
-                                    display = (frame, width, height, *screen_size())
-                                    if renderer == "graphic":
-                                        output = kitty_frame(*display)
-                                    elif renderer == "braille":
-                                        output = braille_frame(*display)
-                                    else:
-                                        output = cell_frame(*display, renderer == "ascii")
-                                    terminal.write(output)
-                                    terminal.flush()
-                            if running:
-                                keys.expire()
+                                complete = len(incoming) // frame_size * frame_size
+                                if complete:
+                                    frame = bytes(incoming[complete-frame_size:complete])
+                                    del incoming[:complete]
+                            if not running:
+                                break
+                            keys.expire()
+                            if frame is None:
+                                continue
+                            size = screen_size()
+                            geometry = (cell_pixels(keyboard_fd) or cell_geometry
+                                        if renderer == "sixel" else None)
+                            viewport = (size, geometry)
+                            if frame == last_frame and viewport == last_viewport:
+                                continue
+                            if last_viewport is not None and viewport != last_viewport:
+                                terminal.write(b"\x1b[2J")
+                            display = (frame, width, height, *size)
+                            if renderer == "graphic":
+                                output = kitty_frame(*display)
+                            elif renderer == "sixel":
+                                output = sixel_frame(*display, geometry)
+                            elif renderer == "braille":
+                                output = braille_frame(*display)
+                            else:
+                                output = cell_frame(*display, renderer == "ascii")
+                            terminal.write(output)
+                            terminal.flush()
+                            last_frame, last_viewport = frame, viewport
                 except BrokenPipeError:
                     pass
                 finally:
