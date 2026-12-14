@@ -18,6 +18,17 @@ To skip the catalog, pass a trusted game directly: `j2me /path/to/game.jar`. The
 
 From `j2me-terminal/`, use Python 3, `build-essential`, JDK 17 or newer, `dpkg-dev`, and `debhelper`. Run `make deb` to build the package in `dist/`. To run directly from the checkout, use `make` followed by `python3 j2me.py ~/Downloads`.
 
+### Test the packaged MIDI path
+
+Run `python3 tests/smoke.py dist/*.deb` with a JDK available. On a Linux
+runner without `/dev/snd`, the test presses Fire to start an original MIDI
+note, checks that the MIDlet can recover from the missing audio device, and
+verifies that the runtime exits cleanly.
+
+On Linux with OpenJDK's ALSA backend, add `--midi-capture` to route the
+note to a temporary file sink and check for non-silent PCM samples. This
+tests synthesized output without speakers; it does not validate game audio.
+
 ## Display and controls
 
 The launcher reads a resolution from a filename when available and otherwise uses 240×320. The reference PES JAR has a misleading filename, so the launcher defaults that file to the 480×800 portrait size declared by the game code. Set `--size WIDTHxHEIGHT` to override the automatic choice. The default probes for the Kitty graphics protocol and sends the full RGB frame if supported. On text-only terminals, it uses colored quadrants. Run `j2me --renderer-info` to see what was detected without opening a game. On terminals that advertise Sixel and report cell geometry, auto mode uses Sixel when Pillow (Debian: `python3-pil`) is available. Kitty graphics take priority; plain terminals fall back to text. Use `--renderer sixel` to override capability detection only if you know your terminal supports it. Sixel uses an indexed palette of up to 256 colors and fits the same terminal area as text mode. It does not alter the game or its logical resolution.
